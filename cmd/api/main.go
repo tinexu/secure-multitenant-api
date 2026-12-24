@@ -13,11 +13,20 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(`{"status": "ok"}`))
 }
 
-func main() {
+/* separation of concerns function */
+func newRouter() *http.ServeMux {
 	/* initialize new servemux router */
 	mux := http.NewServeMux()
 
+	/* register the health endpoint */
 	mux.HandleFunc("GET /health", healthHandler)
+
+	/* return the router */
+	return mux
+}
+
+func main() {
+	mux := newRouter()
 
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",

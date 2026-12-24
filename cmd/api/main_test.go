@@ -1,36 +1,9 @@
-/*
-- [ ] Verify that the response body contains the expected JSON.
-*/
-
-/* Useful things:
-Creating the request:
-req := httptest.NewRequest(http.MethodGet, "/health", nil)
-
-
-Creating the recorder:
-recorder := httptest.NewRecorder()
-
-
-Executing the handler:
-healthHandler(recorder, req)
-
-
-Values you can inspect:
-recorder.Code
-recorder.Header().Get("Content-Type")
-recorder.Body.String()
-
-
-Reporting a failed assertion:
-t.Errorf("Expected %v, got %v", expected, actual)
-*/
-
 package main
 
 import (
-    "net/http"
-    "net/http/httptest"
-    "testing"
+	"net/http"
+	"net/http/httptest"
+	"testing"
 )
 
 func TestHealthHandler(t *testing.T) {
@@ -55,5 +28,31 @@ func TestHealthHandler(t *testing.T) {
 	expected_body := `{"status": "ok"}`
 	if recorder.Body.String() != expected_body {
 		t.Errorf("Expected %v, got %v", expected_body, recorder.Body.String())
+	}
+}
+
+func TestRouter(t *testing.T) {
+	router := newRouter()
+
+	tests := []struct {
+		method   string
+		path     string
+		expected int
+	}{
+		{"GET", "/health", 200},
+		{"POST", "/health", 405},
+		{"GET", "/nonexistent", 404},
+	}
+
+	for _, tc := range tests {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+
+		recorder := httptest.NewRecorder()
+
+		router.ServeHTTP(recorder, req)
+
+		if recorder.Code != tc.expected {
+			t.Errorf("Expected %v, got %v", tc.expected, recorder.Code)
+		}
 	}
 }
