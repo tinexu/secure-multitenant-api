@@ -32,3 +32,13 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Local environment configuration
+.env
+.env.*
+
+# Allow example configuration
+!.env.example
+
+# Local secrets
+secrets/
