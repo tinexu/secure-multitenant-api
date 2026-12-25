@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/tinexu/secure-multitenant-api/internal/middleware"
 	"log"
 	"net/http"
 	"time"
@@ -30,7 +31,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",
-		Handler:           mux,
+		Handler:           middleware.SecurityHeaders(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
