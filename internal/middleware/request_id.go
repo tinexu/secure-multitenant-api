@@ -1,8 +1,10 @@
+package middleware
+
 import (
-    "context"
-    "crypto/rand"
-    "encoding/hex"
-    "net/http"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/http"
 )
 
 type contextKey string
@@ -30,6 +32,16 @@ func RequestID(next http.Handler) http.Handler {
 			ctx := context.WithValue(r.Context(), requestIDKey, id)
 
 			next.ServeHTTP(w, r.WithContext(ctx))
-		}
+		},
 	)
+}
+
+func GetRequestID(ctx context.Context) string {
+	id, ok := ctx.Value(requestIDKey).(string)
+
+	if !ok {
+		return ""
+	}
+
+	return id
 }

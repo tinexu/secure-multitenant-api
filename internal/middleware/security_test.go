@@ -1,9 +1,9 @@
 package middleware
 
 import (
-    "net/http"
-    "net/http/httptest"
-    "testing"
+	"net/http"
+	"net/http/httptest"
+	"testing"
 )
 
 func TestSecurityHeaders(t *testing.T) {
@@ -19,8 +19,8 @@ func TestSecurityHeaders(t *testing.T) {
 	wrapped := SecurityHeaders(handler)
 
 	tests := []struct {
-		name	string
-		expected	string
+		name     string
+		expected string
 	}{
 		{"X-Content-Type-Options", "nosniff"},
 		{"X-Frame-Options", "DENY"},
