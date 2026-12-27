@@ -31,7 +31,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              "127.0.0.1:8080",
-		Handler:           middleware.RequestID(middleware.SecurityHeaders(mux)),
+		Handler:           middleware.RequestID(middleware.Logging(middleware.SecurityHeaders(mux))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
