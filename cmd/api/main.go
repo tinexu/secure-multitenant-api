@@ -9,6 +9,7 @@ import (
 	"github.com/tinexu/secure-multitenant-api/internal/config"
 	"github.com/tinexu/secure-multitenant-api/internal/database"
 	"github.com/tinexu/secure-multitenant-api/internal/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
@@ -30,11 +31,30 @@ func newRouter() *http.ServeMux {
 	return mux
 }
 
-/*
-- [ ] Log "Database connected successfully".
-- [ ] Replace the hardcoded server address with cfg.ServerAddr.
-- [ ] Preserve your existing router, middleware, and HTTP server timeouts.
-*/
+func readinessHandler(pool *pgxpool.Pool) http.HandlerFunc {
+	return http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			/* create timeout context */
+			ctx, cancel := context.WithTimeout(
+				r.Context(),
+				2*time.Second,
+			)
+
+			defer cancel()
+
+			err := pool.Ping(ctx)
+			if err != nil {
+			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+				return
+			}
+
+			/* set appropriate json for successful response */
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(`{"status": "ready"}`))
+		}
+	)
+}
 
 func main() {
 	/* load configuration */
