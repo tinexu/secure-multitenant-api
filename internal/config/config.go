@@ -1,14 +1,14 @@
 package config
 
 import (
-    "os"
-    "errors"
+	"errors"
+	"os"
 )
 
 /* struct to be defined */
 type Config struct {
-    DatabaseURL string
-    ServerAddr  string
+	DatabaseURL string
+	ServerAddr  string
 }
 
 func Load() (Config, error) {

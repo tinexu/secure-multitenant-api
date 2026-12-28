@@ -1,15 +1,15 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"time"
-	"context"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/tinexu/secure-multitenant-api/internal/config"
 	"github.com/tinexu/secure-multitenant-api/internal/database"
 	"github.com/tinexu/secure-multitenant-api/internal/middleware"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
@@ -20,12 +20,12 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 /* separation of concerns function */
-func newRouter() *http.ServeMux {
+func newRouter(pool *pgxpool.Pool) *http.ServeMux {
 	/* initialize new servemux router */
 	mux := http.NewServeMux()
 
 	/* register the health endpoint */
-	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /ready", readinessHandler(pool))
 
 	/* return the router */
 	return mux
@@ -44,7 +44,7 @@ func readinessHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 			err := pool.Ping(ctx)
 			if err != nil {
-			http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
+				http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
 				return
 			}
 
@@ -52,7 +52,7 @@ func readinessHandler(pool *pgxpool.Pool) http.HandlerFunc {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			w.Write([]byte(`{"status": "ready"}`))
-		}
+		},
 	)
 }
 
@@ -60,35 +60,35 @@ func main() {
 	/* load configuration */
 	cfg, err := config.Load()
 
-    /* check configuration error */
+	/* check configuration error */
 	if err != nil {
 		log.Fatal("Configuration loading failed")
 	}
 
-    /* create timeout context */
+	/* create timeout context */
 	ctx, cancel := context.WithTimeout(
 		context.Background(),
 		5*time.Second,
 	)
 
-    /* initialize database pool */
+	/* initialize database pool */
 	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
 
-    /* cancel startup context */
+	/* cancel startup context */
 	cancel()
 
-    /* check database connection error */
+	/* check database connection error */
 	if err != nil {
 		log.Fatal("Database connection failed")
 	}
 
-    /* defer pool.Close() */
+	/* defer pool.Close() */
 	defer pool.Close()
 
-    /* log successful database connection */
+	/* log successful database connection */
 	log.Println("Database connected successfully")
 
-	mux := newRouter()
+	mux := newRouter(pool)
 
 	server := &http.Server{
 		Addr:              cfg.ServerAddr,

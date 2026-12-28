@@ -1,10 +1,10 @@
 package database
 
 import (
-    "context"
-    "fmt"
+	"context"
+	"fmt"
 
-    "github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
@@ -22,6 +22,6 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 		pool.Close()
 		return nil, fmt.Errorf("database connection failed: %w", err)
 	}
-	
+
 	return pool, nil
 }
