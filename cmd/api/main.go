@@ -1,10 +1,14 @@
 package main
 
 import (
-	"github.com/tinexu/secure-multitenant-api/internal/middleware"
 	"log"
 	"net/http"
 	"time"
+	"context"
+
+	"github.com/tinexu/secure-multitenant-api/internal/config"
+	"github.com/tinexu/secure-multitenant-api/internal/database"
+	"github.com/tinexu/secure-multitenant-api/internal/middleware"
 )
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
@@ -26,11 +30,48 @@ func newRouter() *http.ServeMux {
 	return mux
 }
 
+/*
+- [ ] Log "Database connected successfully".
+- [ ] Replace the hardcoded server address with cfg.ServerAddr.
+- [ ] Preserve your existing router, middleware, and HTTP server timeouts.
+*/
+
 func main() {
+	/* load configuration */
+	cfg, err := config.Load()
+
+    /* check configuration error */
+	if err != nil {
+		log.Fatal("Configuration loading failed")
+	}
+
+    /* create timeout context */
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+
+    /* initialize database pool */
+	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+
+    /* cancel startup context */
+	cancel()
+
+    /* check database connection error */
+	if err != nil {
+		log.Fatal("Database connection failed")
+	}
+
+    /* defer pool.Close() */
+	defer pool.Close()
+
+    /* log successful database connection */
+	log.Println("Database connected successfully")
+
 	mux := newRouter()
 
 	server := &http.Server{
-		Addr:              "127.0.0.1:8080",
+		Addr:              cfg.ServerAddr,
 		Handler:           middleware.RequestID(middleware.Logging(middleware.SecurityHeaders(mux))),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
