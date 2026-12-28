@@ -9,10 +9,16 @@ import (
 type responseRecorder struct {
 	http.ResponseWriter
 	statusCode int
+	WroteHeader bool
 }
 
 func (rr *responseRecorder) WriteHeader(code int) {
+	if rr.WroteHeader {
+		return
+	}
+
 	rr.statusCode = code
+	rr.WroteHeader = true
 
 	rr.ResponseWriter.WriteHeader(code)
 }
@@ -44,4 +50,12 @@ func Logging(next http.Handler) http.Handler {
 				"Response status", rr.statusCode)
 		},
 	)
+}
+
+func (rr *responseRecorder) Write(b []byte) (int, error) {
+	if !rr.WroteHeader {
+		rr.WriteHeader(http.StatusOK)
+	}
+
+	return rr.ResponseWriter.Write(b)
 }
