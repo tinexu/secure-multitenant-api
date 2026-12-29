@@ -12,7 +12,7 @@ import (
 )
 
 type DatabasePinger interface {
-    Ping(ctx context.Context) error
+	Ping(ctx context.Context) error
 }
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
