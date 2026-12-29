@@ -6,11 +6,14 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/tinexu/secure-multitenant-api/internal/config"
 	"github.com/tinexu/secure-multitenant-api/internal/database"
 	"github.com/tinexu/secure-multitenant-api/internal/middleware"
 )
+
+type DatabasePinger interface {
+    Ping(ctx context.Context) error
+}
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
@@ -20,18 +23,19 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 /* separation of concerns function */
-func newRouter(pool *pgxpool.Pool) *http.ServeMux {
+func newRouter(db DatabasePinger) *http.ServeMux {
 	/* initialize new servemux router */
 	mux := http.NewServeMux()
 
 	/* register the health endpoint */
-	mux.HandleFunc("GET /ready", readinessHandler(pool))
+	mux.HandleFunc("GET /health", healthHandler)
+	mux.HandleFunc("GET /ready", readinessHandler(db))
 
 	/* return the router */
 	return mux
 }
 
-func readinessHandler(pool *pgxpool.Pool) http.HandlerFunc {
+func readinessHandler(db DatabasePinger) http.HandlerFunc {
 	return http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
 			/* create timeout context */
@@ -42,7 +46,7 @@ func readinessHandler(pool *pgxpool.Pool) http.HandlerFunc {
 
 			defer cancel()
 
-			err := pool.Ping(ctx)
+			err := db.Ping(ctx)
 			if err != nil {
 				http.Error(w, "Service Unavailable", http.StatusServiceUnavailable)
 				return

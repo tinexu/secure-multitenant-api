@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
+
+type stubDB struct{}
+func (stubDB) Ping(context.Context) error { return nil }
 
 func TestHealthHandler(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
@@ -32,7 +36,7 @@ func TestHealthHandler(t *testing.T) {
 }
 
 func TestRouter(t *testing.T) {
-	router := newRouter()
+	router := newRouter(stubDB{})
 
 	tests := []struct {
 		method   string
