@@ -4,6 +4,8 @@ import (
     "crypto/rand"
     "encoding/base64"
     "fmt"
+	"crypto/subtle"
+	"strings"
 
     "golang.org/x/crypto/argon2"
 )
@@ -43,4 +45,46 @@ func HashPassword(password string) (string, error) {
 	)
 	
 	return encodedHash, nil
+}
+
+/*
+- [ ] Verify that the parameters match our configured constants.
+*/
+
+func VerifyPassword(password string, encodedHash string) (bool, error) {
+	/* split encoded hash */
+	parts := strings.Split(encodedHash, "$")
+
+	/* verify that all components exist */
+	if len(parts) != 6 {
+		return false, fmt.Errorf("invalid password hash format")
+	}
+
+	/* verify that first component is empty */
+	if parts[0] != "" {
+		return false, fmt.Errorf("first component is invalid")
+	}
+
+	/* verify that the algorithm is argon2id */
+	if parts[1] != "argon2id" {
+		return false, fmt.Errorf("algorithm is invalid")
+	}
+
+	/* verify that the version matches the expected one */
+	expectedVersion := fmt.Sprintf("v=%d", argon2.Version)
+	if parts[2] != expectedVersion {
+		return false, fmt.Errorf("version is invalid")
+	}
+
+	/* verify that parameters match configured constants */
+	expectedParams := fmt.Sprintf(
+		"m=%d,t=%d,p=%d",
+		memory,
+		iterations,
+		parallelism,
+	)
+	
+	if parts[3] != expectedParams {
+		return false, fmt.Errorf("invalid argon2 parameters")
+	}
 }
