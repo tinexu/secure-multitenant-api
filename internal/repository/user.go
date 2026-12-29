@@ -46,3 +46,30 @@ func (repo *UserRepository) Create(ctx context.Context, email string, passwordHa
 
 	return user, nil
 }
+
+func (repo *UserRepository) GetByEmail(ctx context.Context, email string,) (models.User, error) {
+	query := `
+		SELECT id, email, password_hash, created_at
+		FROM users u
+		WHERE u.email = $1
+	`
+
+	row := repo.pool.QueryRow(ctx, query, email)
+
+	/* initialize empty user */
+	var user models.User
+
+	/* populate fields with Scan() */
+	err := row.Scan(
+		&user.ID,
+		&user.Email,
+		&user.PasswordHash,
+		&user.CreatedAt,
+	)
+
+	if err != nil {
+		return models.User{}, fmt.Errorf("models.User could not be populated: %w", err)
+	}
+
+	return user, nil
+}
