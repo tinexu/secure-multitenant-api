@@ -6,8 +6,8 @@ import (
 
 /* definition of user struct same as database schema */
 type User struct {
-	ID string
-	Email  string
+	ID           string
+	Email        string
 	PasswordHash string
-	CreatedAt time.Time
+	CreatedAt    time.Time
 }
