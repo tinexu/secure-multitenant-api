@@ -1,0 +1,48 @@
+package repository
+
+import (
+    "context"
+    "fmt"
+
+    "github.com/jackc/pgx/v5/pgxpool"
+    "github.com/tinexu/secure-multitenant-api/internal/models"
+)
+
+type UserRepository struct {
+    pool *pgxpool.Pool
+}
+
+/* constructor */
+func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
+	return &UserRepository{
+		pool: pool,
+	}
+}
+
+func (repo *UserRepository) Create(ctx context.Context, email string, passwordHash string,) (models.User, error) {
+	query := `
+		INSERT INTO users (email, password_hash)
+		VALUES ($1, $2)
+		RETURNING id, email, password_hash, created_at;
+	`
+
+	/* execute query that returns one row */
+	row := repo.pool.QueryRow(ctx, query, email, passwordHash)
+
+	/* initialize empty user */
+	var user models.User
+
+	/* populate fields with Scan() */
+	err := row.Scan(
+		&user.ID,
+		&user.Email,
+		&user.PasswordHash,
+		&user.CreatedAt,
+	)
+
+	if err != nil {
+		return models.User{}, fmt.Errorf("models.User could not be populated: %w", err)
+	}
+
+	return user, nil
+}
