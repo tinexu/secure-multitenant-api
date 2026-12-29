@@ -47,10 +47,6 @@ func HashPassword(password string) (string, error) {
 	return encodedHash, nil
 }
 
-/*
-- [ ] Verify that the parameters match our configured constants.
-*/
-
 func VerifyPassword(password string, encodedHash string) (bool, error) {
 	/* split encoded hash */
 	parts := strings.Split(encodedHash, "$")
@@ -87,4 +83,32 @@ func VerifyPassword(password string, encodedHash string) (bool, error) {
 	if parts[3] != expectedParams {
 		return false, fmt.Errorf("invalid argon2 parameters")
 	}
+
+	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
+	if err != nil {
+		return false, fmt.Errorf("error in decoding salt")
+	}
+
+	if len(salt) != saltLength {
+		return false, fmt.Errorf("invalid salt")
+	}
+
+	storedHash, err := base64.RawStdEncoding.DecodeString(parts[5])
+	if err != nil {
+		return false, fmt.Errorf("error in decoding hash")
+	}
+
+	if len(storedHash) != keyLength {
+		return false, fmt.Errorf("invalid hash")
+	}
+
+	/* recompute hash */
+	computedHash := argon2.IDKey([]byte(password), salt, iterations, memory, parallelism, keyLength)
+
+	res := subtle.ConstantTimeCompare(computedHash, storedHash)
+	if res == 1 {
+		return true, nil
+	}
+
+	return false, nil
 }
