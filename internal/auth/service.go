@@ -33,22 +33,36 @@ func NewAuthService(users UserStore) *AuthService {
 	}
 }
 
-func (s *AuthService) Register(ctx context.Context, email string, password string) (PublicUser, error) {
+/* normalize email helper */
+func normalizeEmail(email string) (string, error) {
+	/* trim whitespace */
 	cleanEmail := strings.TrimSpace(email)
 
+	/* convert email to lowercase */
 	cleanEmailLower := strings.ToLower(cleanEmail)
 
+	/* reject empty emails */
 	if cleanEmailLower == "" {
-		return PublicUser{}, fmt.Errorf("invalid email")
+		return "", fmt.Errorf("invalid email")
 	}
 
+	/* validate email */
 	addr, err := mail.ParseAddress(cleanEmailLower)
 	if err != nil {
-		return PublicUser{}, fmt.Errorf("invalid email")
+		return "", fmt.Errorf("invalid email")
 	}
 
 	if addr.Address != cleanEmailLower {
-		return PublicUser{}, fmt.Errorf("mismatched address")
+		return "", fmt.Errorf("mismatched address")
+	}
+
+	return cleanEmailLower, nil
+}
+
+func (s *AuthService) Register(ctx context.Context, email string, password string) (PublicUser, error) {
+	cleanEmailLower, err := normalizeEmail(email)
+	if err != nil {
+		return PublicUser{}, fmt.Errorf("email normalization failed: %w", err)
 	}
 
 	passwordLength := utf8.RuneCountInString(password)
