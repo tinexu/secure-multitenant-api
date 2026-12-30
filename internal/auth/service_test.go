@@ -2,8 +2,10 @@ package auth
 
 import (
     "context"
+	"errors"
     "testing"
     "time"
+	"strings"
 
     "github.com/tinexu/secure-multitenant-api/internal/models"
 )
@@ -27,4 +29,169 @@ func (m *mockUserStore) Create(ctx context.Context, email string, passwordHash s
 
 func (m *mockUserStore) GetByEmail(ctx context.Context, email string,) (models.User, error) {
 	return m.user, m.err
+}
+
+func TestRegisterSuccess(t *testing.T) {
+	/* initialize mock repository */
+	mock := &mockUserStore{
+		user: models.User{
+			ID:        "test-user-id",
+			Email:     "alice@example.com",
+			CreatedAt: time.Now(),
+		},
+	}
+
+	/* initialize the service */
+	authService := NewAuthService(mock)
+
+	/* test inputs */
+	email := "  Alice@Example.com  "
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	publicUser, err := authService.Register(ctx, email, password)
+
+	/* assertions */
+	if err != nil {
+		t.Fatalf("Register failed: %v", err)
+	}
+
+	if !mock.createCalled {
+		t.Errorf("Expected %v, got %v", true, mock.createCalled)
+	}
+
+	if mock.receivedEmail != "alice@example.com" {
+		t.Errorf("Expected %v, got %v", "alice@example.com", mock.receivedEmail)
+	}
+
+	if mock.receivedHash == "" {
+		t.Errorf("Expected %v, got %v", "", mock.receivedHash)
+	}
+
+	if mock.receivedHash == "" {
+		t.Fatal("Repository received an empty password hash")
+	}
+
+	res, err := VerifyPassword(password, mock.receivedHash)
+	if err != nil {
+		t.Fatalf("Verification failed: %v", err)
+	}
+
+	if !res {
+		t.Fatal("Generated hash does not match original password")
+	}
+
+	if publicUser.ID != mock.user.ID {
+		t.Error("User ID mismatch")
+	}
+	
+	if publicUser.Email != mock.user.Email {
+		t.Error("User email mismatch")
+	}
+	
+	if !publicUser.CreatedAt.Equal(mock.user.CreatedAt) {
+		t.Error("User creation time mismatch")
+	}
+}
+
+func TestRegisterInvalidEmail(t *testing.T) {
+	/* initialize mock repository */
+	mock := &mockUserStore{}
+
+	/* initialize the service */
+	authService := NewAuthService(mock)
+
+	/* test inputs */
+	email := "invalid-email"
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	_, err := authService.Register(ctx, email, password)
+
+	if err == nil {
+		t.Errorf("Expected error to be returned")
+	}
+
+	if mock.createCalled {
+		t.Errorf("Expected createdCalled to be false")
+	}
+}
+
+func TestRegisterShortPassword(t *testing.T) {
+	/* initialize mock repository */
+	mock := &mockUserStore{}
+
+	/* initialize the service */
+	authService := NewAuthService(mock)
+
+	email := "alice@example.com"
+	password := "short123"
+
+	ctx := context.Background()
+	_, err := authService.Register(ctx, email, password)
+
+	if err == nil {
+		t.Errorf("Expected error to be returned")
+	}
+
+	if mock.createCalled {
+		t.Errorf("Expected createdCalled to be false")
+	}
+}
+
+func TestRegisterLongPassword(t *testing.T) {
+	/* initialize mock repository */
+	mock := &mockUserStore{}
+
+	/* initialize the service */
+	authService := NewAuthService(mock)
+
+	email := "alice@example.com"
+	password := strings.Repeat("a", 129)
+
+	ctx := context.Background()
+	_, err := authService.Register(ctx, email, password)
+
+	if err == nil {
+		t.Errorf("Expected error to be returned")
+	}
+
+	if mock.createCalled {
+		t.Errorf("Expected createdCalled to be false")
+	}
+}
+
+/* simulate a database failure with valid inputs */
+func TestRegisterRepositoryFailure(t *testing.T) {
+	expectedErr := errors.New("database unavailable")
+
+	mock := &mockUserStore{
+    	err: expectedErr,
+	}
+
+	/* initialize the service */
+	authService := NewAuthService(mock)
+
+	/* valid inputs */
+	email := "alice@example.com"
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	publicUser, err := authService.Register(ctx, email, password)
+
+	if err == nil {
+		t.Errorf("Expected error to be returned")
+	}
+
+	if !errors.Is(err, expectedErr) {
+		t.Errorf("Expected wrapped repository error, got %v", err)
+	}
+
+	if !mock.createCalled {
+		t.Errorf("Expected createdCalled to be true")
+	}
+
+	if publicUser != (PublicUser{}) {
+		t.Errorf("Expected empty publicUser")
+	}
 }
