@@ -25,3 +25,38 @@ func TestHashPassword(t *testing.T) {
 		t.Errorf("Invalid hash")
 	}
 }
+
+/* test unique salts */
+func TestHashPasswordUniqueSalt(t *testing.T) {
+	/* define dummy password */
+	password := "TestPassword123!"
+
+	hash1, err1 := HashPassword(password)
+	hash2, err2 := HashPassword(password)
+
+	if err1 != nil {
+		t.Fatalf("Password hashing failed: %v", err1)
+	}
+
+	if err2 != nil {
+		t.Fatalf("Password hashing failed: %v", err2)
+	}
+
+	if hash1 == hash2 {
+		t.Error("Identical passwords produced identical hashes")
+	}
+
+	parts1 := strings.Split(hash1, "$")
+	parts2 := strings.Split(hash2, "$")
+
+	if len(parts1) != 6 || len(parts2) != 6 {
+		t.Fatal("Invalid password hash format")
+	}
+
+	salt1 := parts1[4]
+	salt2 := parts2[4]
+
+	if salt1 == salt2 {
+		t.Errorf("Invalid salts")
+	}
+}
