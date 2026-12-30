@@ -60,3 +60,44 @@ func TestHashPasswordUniqueSalt(t *testing.T) {
 		t.Errorf("Invalid salts")
 	}
 }
+
+/* password verification tests */
+func TestVerifyPasswordCorrect(t *testing.T) {
+	password := "TestPassword123!"
+	hash, err := HashPassword(password)
+
+	if err != nil {
+		t.Fatalf("Password hashing failed: %v", err)
+	}
+
+	res, err := VerifyPassword(password, hash)
+
+	if err != nil {
+		t.Fatalf("Password verification failed: %v", err)
+	}
+
+	if !res {
+		t.Fatal("Correct password was rejected")
+	}
+}
+
+func TestVerifyPasswordIncorrect(t *testing.T) {
+	password := "TestPassword123!"
+	hash, err := HashPassword(password)
+
+	if err != nil {
+		t.Fatalf("Password hashing failed: %v", err)
+	}
+
+	password2 := "testpassword456!"
+
+	res, err := VerifyPassword(password2, hash)
+
+	if err != nil {
+		t.Fatalf("Password verification failed: %v", err)
+	}
+
+	if res {
+		t.Fatal("Incorrect password was accepted")
+	}
+}
