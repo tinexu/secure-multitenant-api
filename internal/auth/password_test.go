@@ -1,14 +1,9 @@
 package auth
 
 import (
-    "crypto/rand"
-    "encoding/base64"
     "fmt"
-	"crypto/subtle"
-	"strings"
-	"testing"
-
-    "golang.org/x/crypto/argon2"
+    "strings"
+    "testing"
 )
 
 /* test that hasing succeeds and returns a nonempty string different from the plaintext */
@@ -99,5 +94,55 @@ func TestVerifyPasswordIncorrect(t *testing.T) {
 
 	if res {
 		t.Fatal("Incorrect password was accepted")
+	}
+}
+
+func TestVerifyPasswordMalformedHash(t *testing.T) {
+	password := "TestPassword123!"
+	hash := "invalid-hash"
+
+	res, err := VerifyPassword(password, hash)
+
+	if err == nil {
+		t.Fatal("Invalid hash accepted")
+	}
+
+	if res {
+		t.Fatal("Invalid hash accepted")
+	}
+}
+
+func TestVerifyPasswordInvalidParameters(t *testing.T) {
+	password := "TestPassword123!"
+	hash, err := HashPassword(password)
+
+	if err != nil {
+		t.Fatalf("Password hashing failed: %v", err)
+	}
+
+	/* split hash into its components */
+	parts := strings.Split(hash, "$")
+
+	if len(parts) != 6 {
+		t.Fatal("Invalid password hash format")
+	}
+
+	invalidMemory := 20 * 1024
+	parts[3] = fmt.Sprintf(
+		"m=%d,t=%d,p=%d",
+		invalidMemory,
+		iterations,
+		parallelism,
+	)
+	reHash := strings.Join(parts, "$")
+
+	res, err := VerifyPassword(password, reHash)
+
+	if err == nil {
+		t.Fatal("Invalid memory accepted")
+	}
+
+	if res {
+		t.Fatal("Invalid memory accepted")
 	}
 }
