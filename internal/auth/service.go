@@ -7,7 +7,9 @@ import (
 	"net/mail"
 	"fmt"
 	"unicode/utf8"
+	"errors"
 
+	"github.com/tinexu/secure-multitenant-api/internal/repository"
     "github.com/tinexu/secure-multitenant-api/internal/models"
 )
 
@@ -32,6 +34,9 @@ func NewAuthService(users UserStore) *AuthService {
 		users: users,
 	}
 }
+
+/* sentinel errors */
+var ErrInvalidCredentials = errors.New("invalid email or password")
 
 /* normalize email helper */
 func normalizeEmail(email string) (string, error) {
@@ -89,4 +94,31 @@ func (s *AuthService) Register(ctx context.Context, email string, password strin
 	publicUser.CreatedAt = user.CreatedAt
 
 	return publicUser, nil
+}
+
+/*
+- [ ] Retrieve the user using s.users.GetByEmail().
+- [ ] Use errors.Is() to distinguish repository.ErrUserNotFound from other database errors.
+- [ ] Wrap unexpected database errors using %w.
+*/
+
+func (s *AuthService) Login(ctx context.Context, email string, password string) (PublicUser, error) {
+	normalizedEmail, err := normalizeEmail(email)
+	if err != nil {
+		return PublicUser{}, ErrInvalidCredentials
+	}
+
+	passwordLength := utf8.RuneCountInString(password)
+	if passwordLength == 0 || passwordLength > 128 {
+    	return PublicUser{}, ErrInvalidCredentials
+	}
+
+	user, err := s.users.GetByEmail(ctx, normalizedEmail)
+	if errors.Is(err, repository.ErrUserNotFound) {
+		return PublicUser{}, ErrInvalidCredentials
+	}
+	
+	if err != nil {
+		return PublicUser{}, fmt.Errorf("user lookup failed: %w", err)
+	}
 }
