@@ -266,3 +266,44 @@ func TestLoginSuccess(t *testing.T) {
 		t.Errorf("Expected %v, got %v", mock.user.CreatedAt, user.CreatedAt)
 	}
 }
+
+func TestLoginIncorrectPassword(t *testing.T) {
+	password := "TestPassword123!"
+
+	hash, err := HashPassword(password)
+	if err != nil {
+		t.Fatalf("Password hashing failed: %v", err)
+	}
+
+	/* initialize mock repository */
+	mock := &mockUserStore{
+		user: models.User{
+			ID:           "test-user-id",
+			Email:        "alice@example.com",
+			PasswordHash: hash,
+			CreatedAt:    time.Now(),
+		},
+	}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	ctx := context.Background()
+	incorrectPassword := "TestPassword456!"
+	user, err := authService.Login(ctx, "alice@example.com", incorrectPassword)
+
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("Expected ErrInvalidCredentials, got %v", err)
+	}
+
+	if !mock.getByEmailCalled {
+		t.Errorf("Expected getByEmailCalled to be true")
+	}
+
+	if user != PublicUser{} {
+		t.Errorf("Expected empty user on return")
+	}
+}
