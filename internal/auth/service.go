@@ -110,10 +110,6 @@ func (s *AuthService) Register(ctx context.Context, email string, password strin
 	return publicUser, nil
 }
 
-/*
-- [ ] Otherwise, construct and return a PublicUser containing the user's ID, email, and creation time.
-*/
-
 func (s *AuthService) Login(ctx context.Context, email string, password string) (PublicUser, error) {
 	normalizedEmail, err := normalizeEmail(email)
 	if err != nil {
