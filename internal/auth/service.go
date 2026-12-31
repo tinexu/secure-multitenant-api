@@ -20,6 +20,7 @@ type UserStore interface {
 
 type AuthService struct {
     users UserStore
+	dummyHash string
 }
 
 type PublicUser struct {
@@ -28,11 +29,24 @@ type PublicUser struct {
     CreatedAt time.Time `json:"created_at"`
 }
 
+/*
+- Generate a dummy hash using HashPassword("dummy-password-not-for-authentication").
+- [ ] Return an error if hashing fails.
+- [ ] Initialize both users and dummyHash.
+- [ ] Return the service and nil.
+*/
+
 /* constructor */
-func NewAuthService(users UserStore) *AuthService {
-	return &AuthService{
-		users: users,
+func NewAuthService(users UserStore) (*AuthService, error) {
+	hash, err := HashPassword("dummy-password-not-for-authentication")
+	if err != nil {
+		return &AuthService{}, fmt.Errorf("password hashing failed: %w", err)
 	}
+
+	return &AuthService{
+        users:     users,
+        dummyHash: hash,
+    }, nil
 }
 
 /* sentinel errors */
@@ -97,9 +111,7 @@ func (s *AuthService) Register(ctx context.Context, email string, password strin
 }
 
 /*
-- [ ] Retrieve the user using s.users.GetByEmail().
-- [ ] Use errors.Is() to distinguish repository.ErrUserNotFound from other database errors.
-- [ ] Wrap unexpected database errors using %w.
+- [ ] Otherwise, construct and return a PublicUser containing the user's ID, email, and creation time.
 */
 
 func (s *AuthService) Login(ctx context.Context, email string, password string) (PublicUser, error) {
@@ -115,10 +127,33 @@ func (s *AuthService) Login(ctx context.Context, email string, password string) 
 
 	user, err := s.users.GetByEmail(ctx, normalizedEmail)
 	if errors.Is(err, repository.ErrUserNotFound) {
+		_, verifyErr := VerifyPassword(password, s.dummyHash)
+	
+		if verifyErr != nil {
+			return PublicUser{}, fmt.Errorf("dummy verification failed: %w", verifyErr)
+		}
+	
 		return PublicUser{}, ErrInvalidCredentials
 	}
 	
 	if err != nil {
 		return PublicUser{}, fmt.Errorf("user lookup failed: %w", err)
 	}
+
+	res, err := VerifyPassword(password, user.PasswordHash)
+	if err != nil {
+		return PublicUser{}, fmt.Errorf("verification failed: %w", err)
+	}
+
+	if !res {
+		return PublicUser{}, ErrInvalidCredentials
+	}
+
+	/* populate struct with respective values */
+	var publicUser PublicUser
+	publicUser.ID = user.ID
+	publicUser.Email = user.Email
+	publicUser.CreatedAt = user.CreatedAt
+
+	return publicUser, nil
 }

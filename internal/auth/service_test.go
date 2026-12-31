@@ -42,14 +42,17 @@ func TestRegisterSuccess(t *testing.T) {
 	}
 
 	/* initialize the service */
-	authService := NewAuthService(mock)
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
 
 	/* test inputs */
 	email := "  Alice@Example.com  "
 	password := "TestPassword123!"
 
 	ctx := context.Background()
-	publicUser, err := authService.Register(ctx, email, password)
+	publicUser, err = authService.Register(ctx, email, password)
 
 	/* assertions */
 	if err != nil {
@@ -99,14 +102,17 @@ func TestRegisterInvalidEmail(t *testing.T) {
 	mock := &mockUserStore{}
 
 	/* initialize the service */
-	authService := NewAuthService(mock)
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
 
 	/* test inputs */
 	email := "invalid-email"
 	password := "TestPassword123!"
 
 	ctx := context.Background()
-	_, err := authService.Register(ctx, email, password)
+	_, err = authService.Register(ctx, email, password)
 
 	if err == nil {
 		t.Errorf("Expected error to be returned")
@@ -122,13 +128,16 @@ func TestRegisterShortPassword(t *testing.T) {
 	mock := &mockUserStore{}
 
 	/* initialize the service */
-	authService := NewAuthService(mock)
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
 
 	email := "alice@example.com"
 	password := "short123"
 
 	ctx := context.Background()
-	_, err := authService.Register(ctx, email, password)
+	_, err = authService.Register(ctx, email, password)
 
 	if err == nil {
 		t.Errorf("Expected error to be returned")
@@ -144,13 +153,16 @@ func TestRegisterLongPassword(t *testing.T) {
 	mock := &mockUserStore{}
 
 	/* initialize the service */
-	authService := NewAuthService(mock)
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
 
 	email := "alice@example.com"
 	password := strings.Repeat("a", 129)
 
 	ctx := context.Background()
-	_, err := authService.Register(ctx, email, password)
+	_, err = authService.Register(ctx, email, password)
 
 	if err == nil {
 		t.Errorf("Expected error to be returned")
@@ -170,14 +182,17 @@ func TestRegisterRepositoryFailure(t *testing.T) {
 	}
 
 	/* initialize the service */
-	authService := NewAuthService(mock)
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
 
 	/* valid inputs */
 	email := "alice@example.com"
 	password := "TestPassword123!"
 
 	ctx := context.Background()
-	publicUser, err := authService.Register(ctx, email, password)
+	publicUser, err = authService.Register(ctx, email, password)
 
 	if err == nil {
 		t.Errorf("Expected error to be returned")
