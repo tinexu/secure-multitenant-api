@@ -16,6 +16,7 @@ type mockUserStore struct {
     createCalled bool
     receivedEmail string
     receivedHash  string
+	getByEmailCalled bool
 }
 
 func (m *mockUserStore) Create(ctx context.Context, email string, passwordHash string,) (models.User, error) {
@@ -28,7 +29,10 @@ func (m *mockUserStore) Create(ctx context.Context, email string, passwordHash s
 }
 
 func (m *mockUserStore) GetByEmail(ctx context.Context, email string,) (models.User, error) {
-	return m.user, m.err
+    m.getByEmailCalled = true
+    m.receivedEmail = email
+
+    return m.user, m.err
 }
 
 func TestRegisterSuccess(t *testing.T) {
@@ -208,5 +212,57 @@ func TestRegisterRepositoryFailure(t *testing.T) {
 
 	if publicUser != (PublicUser{}) {
 		t.Errorf("Expected empty publicUser")
+	}
+}
+
+func TestLoginSuccess(t *testing.T) {
+	password := "TestPassword123!"
+
+	hash, err := HashPassword(password)
+	if err != nil {
+		t.Fatalf("Password hashing failed: %v", err)
+	}
+
+	/* initialize mock repository */
+	mock := &mockUserStore{
+		user: models.User{
+			ID:           "test-user-id",
+			Email:        "alice@example.com",
+			PasswordHash: hash,
+			CreatedAt:    time.Now(),
+		},
+	}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	ctx := context.Background()
+	user, err := authService.Login(ctx, "  Alice@Example.com  ", password)
+
+	if err != nil {
+		t.Fatalf("Login failed: %v", err)
+	}
+
+	if !mock.getByEmailCalled {
+		t.Errorf("Expected getByEmailCalled to be true")
+	}
+
+	if mock.receivedEmail != "alice@example.com" {
+		t.Errorf("Expected %v, got %v", "alice@example.com", mock.receivedEmail)
+	}
+
+	if mock.user.ID != user.ID {
+		t.Errorf("Expected %v, got %v", mock.user.ID, user.ID)
+	}
+
+	if mock.user.Email != user.Email {
+		t.Errorf("Expected %v, got %v", mock.user.Email, user.Email)
+	}
+
+	if mock.user.CreatedAt.Equal(user.CreatedAt) {
+		t.Errorf("Expected %v, got %v", mock.user.CreatedAt, user.CreatedAt)
 	}
 }
