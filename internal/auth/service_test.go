@@ -415,3 +415,32 @@ func TestLoginMalformedStoredHash(t *testing.T) {
 		t.Errorf("Expected empty user on return")
 	}
 }
+
+/* invalid login input */
+func TestLoginInvalidEmail(t *testing.T) {
+	mock := &mockUserStore{}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	email := "invalid-email"
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	user, err := authService.Login(ctx, email, password)
+
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("Expected ErrInvalidCredentials, got %v", err)
+	}
+
+	if mock.getByEmailCalled {
+		t.Errorf("Expected getByEmailCalled to be false")
+	}
+
+	if user != (PublicUser{}) {
+		t.Errorf("Expected empty user on return")
+	}
+}
