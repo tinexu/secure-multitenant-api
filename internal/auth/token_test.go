@@ -50,3 +50,41 @@ func TestGenerateTokenUnique(t *testing.T) {
 		seen[token] = true
 	}
 }
+
+/* test deterministic token hashing */
+func TestHashTokenDeterministic(t *testing.T) {
+	token := "dummy-token"
+
+	hash1 := HashToken(token)
+	hash2 := HashToken(token)
+
+	if hash1 != hash2 {
+		t.Error("Hashes are different")
+	}
+
+	if hash1 == token {
+		t.Fatalf("Hashing failed")
+	}
+
+	if hash2 == token {
+		t.Fatalf("Hashing failed")
+	}
+
+	if len(hash1) != 64 {
+		t.Errorf("Expected %v, got %v", 64, len(hash1))
+	}
+
+	if len(hash2) != 64 {
+		t.Errorf("Expected %v, got %v", 64, len(hash2))
+	}
+
+	_, err1 := hex.DecodeString(hash1)
+	if err1 != nil {
+		t.Error("Hash are not valid hex")
+	}
+
+	_, err2 := hex.DecodeString(hash2)
+	if err2 != nil {
+		t.Error("Hash are not valid hex")
+	}
+}
