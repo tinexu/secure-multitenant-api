@@ -303,7 +303,38 @@ func TestLoginIncorrectPassword(t *testing.T) {
 		t.Errorf("Expected getByEmailCalled to be true")
 	}
 
-	if user != PublicUser{} {
+	if user != (PublicUser{}) {
+		t.Errorf("Expected empty user on return")
+	}
+}
+
+/* nonexistent function */
+func TestLoginUserNotFound(t *testing.T) {
+	mock := &mockUserStore{
+		err: repository.ErrUserNotFound,
+	}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	email := "nonexistent@example.com"
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	user, err := authService.Login(ctx, email, password)
+
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("Expected ErrInvalidCredentials, got %v", err)
+	}
+
+	if !mock.getByEmailCalled {
+		t.Errorf("Expected getByEmailCalled to be true")
+	}
+
+	if user != (PublicUser{}) {
 		t.Errorf("Expected empty user on return")
 	}
 }
