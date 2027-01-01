@@ -1,0 +1,83 @@
+package repository
+
+import (
+	"testing"
+)
+
+func TestSessionRepositoryCreate(t *testing.T) {
+	/* initialize database pool */
+	pool := setupTestDB(t)
+
+	userRepo := NewUserRepository(pool)
+	sessionRepo := NewSessionRepository(pool)
+
+	/* five-second timeout context */
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+
+	defer cancel()
+
+	/* create test user */
+	email := fmt.Sprintf(
+		"test-%d@example.com",
+		time.Now().UnixNano(),
+	)
+	passwordHash := "test-password-hash"
+	
+	user, err := userRepo.Create(ctx, email, passwordHash)
+	
+	if err != nil {
+		t.Fatalf("User creation failed: %v", err)
+	}
+
+	/* register cleanup for test user */
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(
+			context.Background(), 5*time.Second,
+		)
+		defer cancel()
+	
+		_, err := pool.Exec(ctx,
+			"DELETE FROM users WHERE id = $1", user.ID)
+	
+		if err != nil {
+			t.Errorf("Cleanup failed: %v", err)
+		}
+	})
+
+	/* session inputs */
+	tokenHash := strings.Repeat("a", 64)
+	expiresAt := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
+
+	session, err := sessionRepo.Create(ctx, user.ID, tokenHash, expiresAt)
+
+	if err != nil {
+		t.Fatalf("Session create failed: %v", err)
+	}
+
+	if session.ID == "" {
+		t.Errorf("Session ID is empty")
+	}
+
+	if session.UserID != user.ID {
+		t.Errorf("Expected %v, got %v", user.ID, session.UserID)
+	}
+
+	if session.TokenHash != tokenHash {
+		t.Errorf("Expected %v, got %v", tokenHash, session.TokenHash)
+	}
+
+	if session.CreatedAt.IsZero() {
+		t.Error("Creation time is zero")
+	}
+
+	if !session.ExpiresAt.Equal(expiresAt) {
+		t.Errorf("Expected %v, got %v", expiresAt, session.ExpiresAt)
+	}
+
+	if session.RevokedAt != nil {
+		t.Errorf("Expected %v, got %v", nil, session.RevokedAt)
+	}
+}
