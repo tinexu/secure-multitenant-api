@@ -482,3 +482,33 @@ func TestLoginInvalidPasswordLength(t *testing.T) {
 		})
 	}
 }
+
+func TestLoginDummyPasswordRejected(t *testing.T) {
+	mock := &mockUserStore{
+		err: repository.ErrUserNotFound,
+	}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+		t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	email := "nonexistent@example.com"
+	password := "dummy-password-not-for-authentication"
+
+	ctx := context.Background()
+	user, err := authService.Login(ctx, email, password)
+
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Errorf("Expected ErrInvalidCredentials to be true")
+	}
+
+	if !mock.getByEmailCalled {
+		t.Error("Expected getByEmailCalled to be true")
+	}
+
+	if user != (PublicUser{}) {
+		t.Errorf("Expected empty user on return")
+	}
+}
