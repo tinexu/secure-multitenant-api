@@ -444,3 +444,41 @@ func TestLoginInvalidEmail(t *testing.T) {
 		t.Errorf("Expected empty user on return")
 	}
 }
+
+func TestLoginInvalidPasswordLength(t *testing.T) {
+	tests := []struct {
+		name     string
+		password string
+	}{
+		{"empty password", ""},
+		{"oversized password", strings.Repeat("a", 129)},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			/* initialize mock repo */
+			mock := &mockUserStore{}
+
+			/* initialize the service */
+			authService, err := NewAuthService(mock)
+			if err != nil {
+    			t.Fatalf("Service initialization failed: %v", err)
+			}
+
+			ctx := context.Background()
+			user, err := authService.Login(ctx, "alice@example.com", tc.password)
+
+			if !errors.Is(err, ErrInvalidCredentials) {
+				t.Errorf("Expected ErrInvalidCredentials to be true")
+			}
+
+			if mock.getByEmailCalled {
+				t.Errorf("Expected getByEmailCalled to be false")
+			}
+
+			if user != (PublicUser{}) {
+				t.Errorf("Expected empty user on return")
+			}
+		})
+	}
+}
