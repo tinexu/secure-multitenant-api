@@ -1,11 +1,8 @@
 package auth
 
 import (
-	"context"
-	"errors"
-	"strings"
+	"encoding/hex"
 	"testing"
-	"time"
 )
 
 /* test token generation */
@@ -86,5 +83,17 @@ func TestHashTokenDeterministic(t *testing.T) {
 	_, err2 := hex.DecodeString(hash2)
 	if err2 != nil {
 		t.Error("Hash are not valid hex")
+	}
+}
+
+func TestHashTokenDifferentInputs(t *testing.T) {
+	token1 := "dummy-token-one"
+	token2 := "dummy-token-two"
+
+	hash1 := HashToken(token1)
+	hash2 := HashToken(token2)
+
+	if hash1 == hash2 {
+		t.Error("Expected hashes to be different")
 	}
 }
