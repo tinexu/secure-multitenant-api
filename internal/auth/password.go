@@ -1,22 +1,22 @@
 package auth
 
 import (
-    "crypto/rand"
-    "encoding/base64"
-    "fmt"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/base64"
+	"fmt"
 	"strings"
 
-    "golang.org/x/crypto/argon2"
+	"golang.org/x/crypto/argon2"
 )
 
 /* define parameters */
 const (
-    saltLength  = 16
-    memory      = 19 * 1024
-    iterations  = 2
-    parallelism = 1
-    keyLength   = 32
+	saltLength  = 16
+	memory      = 19 * 1024
+	iterations  = 2
+	parallelism = 1
+	keyLength   = 32
 )
 
 func HashPassword(password string) (string, error) {
@@ -43,7 +43,7 @@ func HashPassword(password string) (string, error) {
 		saltEncoded,
 		hashEncoded,
 	)
-	
+
 	return encodedHash, nil
 }
 
@@ -79,7 +79,7 @@ func VerifyPassword(password string, encodedHash string) (bool, error) {
 		iterations,
 		parallelism,
 	)
-	
+
 	if parts[3] != expectedParams {
 		return false, fmt.Errorf("invalid argon2 parameters")
 	}

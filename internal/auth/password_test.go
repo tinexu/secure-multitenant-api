@@ -1,9 +1,9 @@
 package auth
 
 import (
-    "fmt"
-    "strings"
-    "testing"
+	"fmt"
+	"strings"
+	"testing"
 )
 
 /* test that hasing succeeds and returns a nonempty string different from the plaintext */

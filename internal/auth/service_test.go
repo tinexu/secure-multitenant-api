@@ -1,38 +1,39 @@
 package auth
 
 import (
-    "context"
+	"context"
 	"errors"
-    "testing"
-    "time"
 	"strings"
+	"testing"
+	"time"
 
-    "github.com/tinexu/secure-multitenant-api/internal/models"
+	"github.com/tinexu/secure-multitenant-api/internal/models"
+	"github.com/tinexu/secure-multitenant-api/internal/repository"
 )
 
 type mockUserStore struct {
-    user         models.User
-    err          error
-    createCalled bool
-    receivedEmail string
-    receivedHash  string
+	user             models.User
+	err              error
+	createCalled     bool
+	receivedEmail    string
+	receivedHash     string
 	getByEmailCalled bool
 }
 
-func (m *mockUserStore) Create(ctx context.Context, email string, passwordHash string,) (models.User, error) {
+func (m *mockUserStore) Create(ctx context.Context, email string, passwordHash string) (models.User, error) {
 	/* populate the struct */
 	m.createCalled = true
 	m.receivedEmail = email
 	m.receivedHash = passwordHash
-	
+
 	return m.user, m.err
 }
 
-func (m *mockUserStore) GetByEmail(ctx context.Context, email string,) (models.User, error) {
-    m.getByEmailCalled = true
-    m.receivedEmail = email
+func (m *mockUserStore) GetByEmail(ctx context.Context, email string) (models.User, error) {
+	m.getByEmailCalled = true
+	m.receivedEmail = email
 
-    return m.user, m.err
+	return m.user, m.err
 }
 
 func TestRegisterSuccess(t *testing.T) {
@@ -48,7 +49,7 @@ func TestRegisterSuccess(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	/* test inputs */
@@ -56,7 +57,7 @@ func TestRegisterSuccess(t *testing.T) {
 	password := "TestPassword123!"
 
 	ctx := context.Background()
-	publicUser, err = authService.Register(ctx, email, password)
+	publicUser, err := authService.Register(ctx, email, password)
 
 	/* assertions */
 	if err != nil {
@@ -71,12 +72,8 @@ func TestRegisterSuccess(t *testing.T) {
 		t.Errorf("Expected %v, got %v", "alice@example.com", mock.receivedEmail)
 	}
 
-	if mock.receivedHash == "" {
-		t.Errorf("Expected %v, got %v", "", mock.receivedHash)
-	}
-
-	if mock.receivedHash == "" {
-		t.Fatal("Repository received an empty password hash")
+	if mock.receivedHash == password {
+		t.Fatal("Repository received plaintext password")
 	}
 
 	res, err := VerifyPassword(password, mock.receivedHash)
@@ -91,11 +88,11 @@ func TestRegisterSuccess(t *testing.T) {
 	if publicUser.ID != mock.user.ID {
 		t.Error("User ID mismatch")
 	}
-	
+
 	if publicUser.Email != mock.user.Email {
 		t.Error("User email mismatch")
 	}
-	
+
 	if !publicUser.CreatedAt.Equal(mock.user.CreatedAt) {
 		t.Error("User creation time mismatch")
 	}
@@ -108,7 +105,7 @@ func TestRegisterInvalidEmail(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	/* test inputs */
@@ -134,7 +131,7 @@ func TestRegisterShortPassword(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	email := "alice@example.com"
@@ -159,7 +156,7 @@ func TestRegisterLongPassword(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	email := "alice@example.com"
@@ -182,13 +179,13 @@ func TestRegisterRepositoryFailure(t *testing.T) {
 	expectedErr := errors.New("database unavailable")
 
 	mock := &mockUserStore{
-    	err: expectedErr,
+		err: expectedErr,
 	}
 
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	/* valid inputs */
@@ -196,7 +193,7 @@ func TestRegisterRepositoryFailure(t *testing.T) {
 	password := "TestPassword123!"
 
 	ctx := context.Background()
-	publicUser, err = authService.Register(ctx, email, password)
+	publicUser, err := authService.Register(ctx, email, password)
 
 	if err == nil {
 		t.Errorf("Expected error to be returned")
@@ -236,7 +233,7 @@ func TestLoginSuccess(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	ctx := context.Background()
@@ -262,7 +259,7 @@ func TestLoginSuccess(t *testing.T) {
 		t.Errorf("Expected %v, got %v", mock.user.Email, user.Email)
 	}
 
-	if mock.user.CreatedAt.Equal(user.CreatedAt) {
+	if !mock.user.CreatedAt.Equal(user.CreatedAt) {
 		t.Errorf("Expected %v, got %v", mock.user.CreatedAt, user.CreatedAt)
 	}
 }
@@ -288,7 +285,7 @@ func TestLoginIncorrectPassword(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	ctx := context.Background()
@@ -317,7 +314,7 @@ func TestLoginUserNotFound(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	email := "nonexistent@example.com"
@@ -344,13 +341,13 @@ func TestLoginRepositoryFailure(t *testing.T) {
 	expectedErr := errors.New("database unavailable")
 
 	mock := &mockUserStore{
-    	err: expectedErr,
+		err: expectedErr,
 	}
 
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	email := "alice@example.com"
@@ -390,7 +387,7 @@ func TestLoginMalformedStoredHash(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	email := "alice@example.com"
@@ -423,7 +420,7 @@ func TestLoginInvalidEmail(t *testing.T) {
 	/* initialize the service */
 	authService, err := NewAuthService(mock)
 	if err != nil {
-    	t.Fatalf("Service initialization failed: %v", err)
+		t.Fatalf("Service initialization failed: %v", err)
 	}
 
 	email := "invalid-email"
@@ -462,7 +459,7 @@ func TestLoginInvalidPasswordLength(t *testing.T) {
 			/* initialize the service */
 			authService, err := NewAuthService(mock)
 			if err != nil {
-    			t.Fatalf("Service initialization failed: %v", err)
+				t.Fatalf("Service initialization failed: %v", err)
 			}
 
 			ctx := context.Background()
@@ -502,6 +499,41 @@ func TestLoginDummyPasswordRejected(t *testing.T) {
 
 	if !errors.Is(err, ErrInvalidCredentials) {
 		t.Errorf("Expected ErrInvalidCredentials to be true")
+	}
+
+	if !mock.getByEmailCalled {
+		t.Error("Expected getByEmailCalled to be true")
+	}
+
+	if user != (PublicUser{}) {
+		t.Errorf("Expected empty user on return")
+	}
+}
+
+func TestLoginDummyVerificationFailure(t *testing.T) {
+	mock := &mockUserStore{
+		err: repository.ErrUserNotFound,
+	}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+		t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	authService.dummyHash = "invalid-hash"
+
+	email := "nonexistent@example.com"
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	user, err := authService.Login(ctx, email, password)
+	if err == nil {
+		t.Fatal("Expected dummy verification to fail")
+	}
+
+	if errors.Is(err, ErrInvalidCredentials) {
+		t.Fatal("Expected internal verification error, not invalid credentials")
 	}
 
 	if !mock.getByEmailCalled {

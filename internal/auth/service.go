@@ -1,32 +1,32 @@
 package auth
 
 import (
-    "context"
-    "time"
-	"strings"
-	"net/mail"
-	"fmt"
-	"unicode/utf8"
+	"context"
 	"errors"
+	"fmt"
+	"net/mail"
+	"strings"
+	"time"
+	"unicode/utf8"
 
+	"github.com/tinexu/secure-multitenant-api/internal/models"
 	"github.com/tinexu/secure-multitenant-api/internal/repository"
-    "github.com/tinexu/secure-multitenant-api/internal/models"
 )
 
 type UserStore interface {
-    Create(ctx context.Context, email string, passwordHash string) (models.User, error)
-    GetByEmail(ctx context.Context, email string) (models.User, error)
+	Create(ctx context.Context, email string, passwordHash string) (models.User, error)
+	GetByEmail(ctx context.Context, email string) (models.User, error)
 }
 
 type AuthService struct {
-    users UserStore
+	users     UserStore
 	dummyHash string
 }
 
 type PublicUser struct {
-    ID        string    `json:"id"`
-    Email     string    `json:"email"`
-    CreatedAt time.Time `json:"created_at"`
+	ID        string    `json:"id"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 /*
@@ -44,9 +44,9 @@ func NewAuthService(users UserStore) (*AuthService, error) {
 	}
 
 	return &AuthService{
-        users:     users,
-        dummyHash: hash,
-    }, nil
+		users:     users,
+		dummyHash: hash,
+	}, nil
 }
 
 /* sentinel errors */
@@ -118,20 +118,20 @@ func (s *AuthService) Login(ctx context.Context, email string, password string) 
 
 	passwordLength := utf8.RuneCountInString(password)
 	if passwordLength == 0 || passwordLength > 128 {
-    	return PublicUser{}, ErrInvalidCredentials
+		return PublicUser{}, ErrInvalidCredentials
 	}
 
 	user, err := s.users.GetByEmail(ctx, normalizedEmail)
 	if errors.Is(err, repository.ErrUserNotFound) {
 		_, verifyErr := VerifyPassword(password, s.dummyHash)
-	
+
 		if verifyErr != nil {
 			return PublicUser{}, fmt.Errorf("dummy verification failed: %w", verifyErr)
 		}
-	
+
 		return PublicUser{}, ErrInvalidCredentials
 	}
-	
+
 	if err != nil {
 		return PublicUser{}, fmt.Errorf("user lookup failed: %w", err)
 	}
