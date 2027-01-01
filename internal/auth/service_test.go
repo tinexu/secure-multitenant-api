@@ -308,7 +308,7 @@ func TestLoginIncorrectPassword(t *testing.T) {
 	}
 }
 
-/* nonexistent function */
+/* nonexistent user */
 func TestLoginUserNotFound(t *testing.T) {
 	mock := &mockUserStore{
 		err: repository.ErrUserNotFound,
@@ -328,6 +328,83 @@ func TestLoginUserNotFound(t *testing.T) {
 
 	if !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("Expected ErrInvalidCredentials, got %v", err)
+	}
+
+	if !mock.getByEmailCalled {
+		t.Errorf("Expected getByEmailCalled to be true")
+	}
+
+	if user != (PublicUser{}) {
+		t.Errorf("Expected empty user on return")
+	}
+}
+
+func TestLoginRepositoryFailure(t *testing.T) {
+	/* simulate database outage */
+	expectedErr := errors.New("database unavailable")
+
+	mock := &mockUserStore{
+    	err: expectedErr,
+	}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	email := "alice@example.com"
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	user, err := authService.Login(ctx, email, password)
+
+	if !errors.Is(err, expectedErr) {
+		t.Fatalf("Expected expectedErr, got %v", err)
+	}
+
+	if errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("Expected ErrInvalidCredentials to be false")
+	}
+
+	if !mock.getByEmailCalled {
+		t.Errorf("Expected getByEmailCalled to be true")
+	}
+
+	if user != (PublicUser{}) {
+		t.Errorf("Expected empty user on return")
+	}
+}
+
+/* corrupted stored password hash test */
+func TestLoginMalformedStoredHash(t *testing.T) {
+	mock := &mockUserStore{
+		user: models.User{
+			ID:           "test-user-id",
+			Email:        "alice@example.com",
+			PasswordHash: "invalid-hash",
+			CreatedAt:    time.Now(),
+		},
+	}
+
+	/* initialize the service */
+	authService, err := NewAuthService(mock)
+	if err != nil {
+    	t.Fatalf("Service initialization failed: %v", err)
+	}
+
+	email := "alice@example.com"
+	password := "TestPassword123!"
+
+	ctx := context.Background()
+	user, err := authService.Login(ctx, email, password)
+
+	if err == nil {
+		t.Fatal("Expected error for malformed stored hash")
+	}
+
+	if errors.Is(err, ErrInvalidCredentials) {
+		t.Fatal("Malformed hash incorrectly classified as invalid credentials")
 	}
 
 	if !mock.getByEmailCalled {
