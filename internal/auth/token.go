@@ -2,6 +2,7 @@ package auth
 
 import (
     "crypto/rand"
+	"crypto/sha256"
     "encoding/hex"
     "fmt"
 )
@@ -22,4 +23,15 @@ func GenerateToken() (string, error) {
 	token := hex.EncodeToString(slice)
 
 	return token, nil
-}	
+}
+
+func HashToken(token string) string {
+	arr := sha256.Sum256([]byte(token))
+
+	slice := arr[:]
+
+	/* convert to hex */
+	hexHash := hex.EncodeToString(slice)
+
+	return hexHash
+}
