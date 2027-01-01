@@ -12,4 +12,3 @@ type Session struct {
 	ExpiresAt time.Time
 	RevokedAt *time.Time
 }
-
