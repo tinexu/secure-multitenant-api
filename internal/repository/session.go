@@ -107,3 +107,19 @@ func (repo *SessionRepository) Revoke(ctx context.Context,tokenHash string,) err
 
 	return nil
 }
+
+func (repo *SessionRepository) RevokeAllByUserID(ctx context.Context, userID string,) error {
+	query := `
+		UPDATE sessions
+		SET revoked_at = NOW()
+		WHERE user_id = $1
+		AND revoked_at IS NULL;
+	`
+
+	_, err := repo.pool.Exec(ctx, query, userID)
+	if err != nil {
+		return fmt.Errorf("session revocation failed: %w", err)
+	}
+
+	return nil
+}
