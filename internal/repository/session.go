@@ -90,3 +90,20 @@ func (repo *SessionRepository) GetActiveByTokenHash(ctx context.Context,tokenHas
 
 	return session, nil
 }
+
+/* power logout endpoint */
+func (repo *SessionRepository) Revoke(ctx context.Context,tokenHash string,) error {
+	query := `
+		UPDATE sessions
+		SET revoked_at = NOW()
+		WHERE token_hash = $1
+		AND revoked_at IS NULL;
+	`
+
+	_, err := repo.pool.Exec(ctx, query, tokenHash)
+	if err != nil {
+		return fmt.Errorf("session revocation failed: %w", err)
+	}
+
+	return nil
+}
