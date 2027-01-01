@@ -12,6 +12,9 @@ import (
 	"github.com/tinexu/secure-multitenant-api/internal/models"
 )
 
+/* sentinel errors */
+var ErrSessionNotFound = errors.New("session not found")
+
 type SessionRepository struct {
     pool *pgxpool.Pool
 }
@@ -45,6 +48,42 @@ func (repo *SessionRepository) Create(ctx context.Context, userID string, tokenH
 		&session.RevokedAt,
 	)
 
+	if err != nil {
+		return models.Session{}, fmt.Errorf("models.Session could not be populated: %w", err)
+	}
+
+	return session, nil
+}
+
+func (repo *SessionRepository) GetActiveByTokenHash(ctx context.Context,tokenHash string,) (models.Session, error) {
+	query := `
+		SELECT id, user_id, token_hash, created_at, expires_at, revoked_at
+		FROM sessions
+		WHERE token_hash = $1
+		AND expires_at > NOW()
+		AND revoked_at IS NULL;
+	`
+
+	/* execute query that returns one row */
+	row := repo.pool.QueryRow(ctx, query, tokenHash)
+
+	var session models.Session
+
+	/* populate all fields */
+	err := row.Scan(
+		&session.ID,
+		&session.UserID,
+		&session.TokenHash,
+		&session.CreatedAt,
+		&session.ExpiresAt,
+		&session.RevokedAt,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Session{}, ErrSessionNotFound
+	}
+
+	/* return any other errors */
 	if err != nil {
 		return models.Session{}, fmt.Errorf("models.Session could not be populated: %w", err)
 	}
