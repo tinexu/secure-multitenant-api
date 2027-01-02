@@ -169,3 +169,79 @@ func TestSessionRepositoryGetActiveByTokenHash(t *testing.T) {
 		t.Errorf("Expected %v, got %v", nil, session.RevokedAt)
 	}
 }
+
+func TestSessionRepositoryExpiredSession(t *testing.T) {
+	/* initialize repositories */
+	pool := setupTestDB(t)
+
+	userRepo := NewUserRepository(pool)
+	sessionRepo := NewSessionRepository(pool)
+
+	/* create test user */
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+
+	defer cancel()
+
+	/* create test user */
+	email := fmt.Sprintf(
+		"test-%d@example.com",
+		time.Now().UnixNano(),
+	)
+	passwordHash := "test-password-hash"
+	
+	user, err := userRepo.Create(ctx, email, passwordHash)
+	
+	if err != nil {
+		t.Fatalf("User creation failed: %v", err)
+	}
+
+	/* register cleanup */
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(
+			context.Background(), 5*time.Second,
+		)
+		defer cancel()
+	
+		_, err := pool.Exec(ctx,
+			"DELETE FROM users WHERE id = $1", user.ID)
+	
+		if err != nil {
+			t.Errorf("Cleanup failed: %v", err)
+		}
+	})
+
+	/* session inputs */
+	tokenHash := strings.Repeat("a", 64)
+	expiresAt := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
+
+	originalSession, err := sessionRepo.Create(
+		ctx, user.ID, tokenHash, expiresAt,
+	)
+	
+	if err != nil {
+		t.Fatalf("Session creation failed: %v", err)
+	}
+
+	/* simulate expiration */
+	_, err = pool.Exec(ctx, `
+    	UPDATE sessions
+    	SET created_at = NOW() - INTERVAL '2 hours',
+        	expires_at = NOW() - INTERVAL '1 hour'
+    	WHERE id = $1
+	`, originalSession.ID)
+	if err != nil {
+		t.Fatalf("Expiration simulation failed: %v", err)
+	}
+
+	session, err := sessionRepo.GetActiveByTokenHash(ctx, tokenHash)
+	if !errors.Is(err, ErrSessionNotFound) {
+		t.Fatalf("Expected ErrSessionNotFound, got %v", err)
+	}
+
+	if session != (models.Session{}) {
+		t.Errorf("Expected empty session on return")
+	}
+}
