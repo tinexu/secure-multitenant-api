@@ -91,3 +91,16 @@ func (s *SessionService) Revoke(ctx context.Context, token string,) error {
 
 	return nil
 }
+
+func (s *SessionService) RevokeAll(ctx context.Context,userID string,) error {
+	if userID == "" {
+		return ErrInvalidSession
+	}
+
+	err := s.sessions.RevokeAllByUserID(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("session revocations failed: %w", err)
+	}
+
+	return nil
+}
