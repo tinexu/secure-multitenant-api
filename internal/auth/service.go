@@ -29,13 +29,6 @@ type PublicUser struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-/*
-- Generate a dummy hash using HashPassword("dummy-password-not-for-authentication").
-- [ ] Return an error if hashing fails.
-- [ ] Initialize both users and dummyHash.
-- [ ] Return the service and nil.
-*/
-
 /* constructor */
 func NewAuthService(users UserStore) (*AuthService, error) {
 	hash, err := HashPassword("dummy-password-not-for-authentication")
