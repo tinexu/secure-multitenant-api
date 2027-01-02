@@ -71,3 +71,23 @@ func (s *SessionService) Validate(ctx context.Context, token string,) (string, e
 
 	return session.UserID, nil
 }
+
+func (s *SessionService) Revoke(ctx context.Context, token string,) error {
+	if len(token) != tokenLength * 2 {
+		return ErrInvalidSession
+	}
+
+	_, err := hex.DecodeString(token)
+	if err != nil {
+		return ErrInvalidSession
+	}
+
+	hash := HashToken(token)
+
+	err = s.sessions.Revoke(ctx, hash)
+	if err != nil {
+		return fmt.Errorf("session revocation failed: %w", err)
+	}
+
+	return nil
+}
