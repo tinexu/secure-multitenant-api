@@ -4,7 +4,10 @@ import (
     "context"
     "time"
 	"fmt"
+	"errors"
+	"encoding/hex"
 
+	"github.com/tinexu/secure-multitenant-api/internal/repository"
     "github.com/tinexu/secure-multitenant-api/internal/models"
 )
 
@@ -43,4 +46,28 @@ func (s *SessionService) Issue(ctx context.Context, userID string,) (string, tim
 	}
 
 	return token, session.ExpiresAt, nil
+}
+
+func (s *SessionService) Validate(ctx context.Context, token string,) (string, error) {
+	if len(token) != tokenLength * 2 {
+		return "", ErrInvalidSession
+	}
+
+	_, err := hex.DecodeString(token)
+	if err != nil {
+		return "", ErrInvalidSession
+	}
+
+	hash := HashToken(token)
+
+	session, err := s.sessions.GetActiveByTokenHash(ctx, hash)
+	if errors.Is(err, repository.ErrSessionNotFound) {
+		return "", ErrInvalidSession
+	}
+	
+	if err != nil {
+		return "", fmt.Errorf("session lookup failed: %w", err)
+	}
+
+	return session.UserID, nil
 }

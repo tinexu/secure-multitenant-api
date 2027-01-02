@@ -13,6 +13,7 @@ import (
 
 /* sentinel errors */
 var ErrSessionNotFound = errors.New("session not found")
+var ErrInvalidSession = errors.New("invalid session")
 
 type SessionRepository struct {
     pool *pgxpool.Pool
