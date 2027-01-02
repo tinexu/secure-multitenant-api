@@ -3,6 +3,7 @@ package auth
 import (
     "context"
     "time"
+	"fmt"
 
     "github.com/tinexu/secure-multitenant-api/internal/models"
 )
@@ -24,4 +25,22 @@ func NewSessionService(sessions SessionStore) *SessionService {
 	return &SessionService{
 		sessions: sessions,
 	}
+}
+
+/* issue a session */
+func (s *SessionService) Issue(ctx context.Context, userID string,) (string, time.Time, error) {
+	token, err := GenerateToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+
+	hash := HashToken(token)
+	expiresAt := time.Now().UTC().Add(sessionLifetime)
+
+	session, err := s.sessions.Create(ctx, userID, hash, expiresAt)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("creation failed: %w", err)
+	}
+
+	return token, session.ExpiresAt, nil
 }
