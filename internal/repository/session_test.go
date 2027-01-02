@@ -1,7 +1,14 @@
 package repository
 
 import (
-	"testing"
+    "context"
+    "errors"
+    "fmt"
+    "strings"
+    "testing"
+    "time"
+
+    "github.com/tinexu/secure-multitenant-api/internal/models"
 )
 
 func TestSessionRepositoryCreate(t *testing.T) {
@@ -391,4 +398,111 @@ func TestSessionRepositoryRevokeIdempotent(t *testing.T) {
 	if session != (models.Session{}) {
 		t.Errorf("Expected empty session on return")
 	}
+}
+
+func TestSessionRepositoryRevokeAllByUserID(t *testing.T) {
+    pool := setupTestDB(t)
+
+    userRepo := NewUserRepository(pool)
+    sessionRepo := NewSessionRepository(pool)
+
+    ctx, cancel := context.WithTimeout(
+        context.Background(),
+        5*time.Second,
+    )
+    defer cancel()
+
+    /* create users and register cleanup */
+    createUser := func(name string) models.User {
+        t.Helper()
+
+        email := fmt.Sprintf(
+            "%s-%d@example.com",
+            name,
+            time.Now().UnixNano(),
+        )
+
+        user, err := userRepo.Create(ctx, email, "test-password-hash")
+        if err != nil {
+            t.Fatalf("User creation failed: %v", err)
+        }
+
+        t.Cleanup(func() {
+            ctx, cancel := context.WithTimeout(
+                context.Background(), 5*time.Second,
+            )
+            defer cancel()
+
+            _, err := pool.Exec(ctx,
+                "DELETE FROM users WHERE id = $1", user.ID)
+
+            if err != nil {
+                t.Errorf("Cleanup failed: %v", err)
+            }
+        })
+
+        return user
+    }
+
+    alice := createUser("alice")
+    bob := createUser("bob")
+
+    tokenHash1 := strings.Repeat("a", 64)
+    tokenHash2 := strings.Repeat("b", 64)
+    tokenHash3 := strings.Repeat("c", 64)
+
+    expiresAt := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
+
+    /* create all three sessions */
+    sessions := []struct {
+        userID    string
+        tokenHash string
+    }{
+        {alice.ID, tokenHash1},
+        {alice.ID, tokenHash2},
+        {bob.ID, tokenHash3},
+    }
+
+    for _, tc := range sessions {
+        _, err := sessionRepo.Create(
+            ctx, tc.userID, tc.tokenHash, expiresAt,
+        )
+
+        if err != nil {
+            t.Fatalf("Session creation failed: %v", err)
+        }
+    }
+
+    /* revoke all of Alice's sessions */
+    err := sessionRepo.RevokeAllByUserID(ctx, alice.ID)
+    if err != nil {
+        t.Fatalf("Session revocation failed: %v", err)
+    }
+
+    /* verify both of Alice's sessions are revoked */
+    for _, tokenHash := range []string{tokenHash1, tokenHash2} {
+        session, err := sessionRepo.GetActiveByTokenHash(ctx, tokenHash)
+
+        if !errors.Is(err, ErrSessionNotFound) {
+            t.Errorf("Expected ErrSessionNotFound, got %v", err)
+        }
+
+        if session != (models.Session{}) {
+            t.Error("Expected empty session")
+        }
+    }
+
+    /* verify Bob's session remains active */
+    bobSession, err := sessionRepo.GetActiveByTokenHash(ctx, tokenHash3)
+    if err != nil {
+        t.Fatalf("Bob's session retrieval failed: %v", err)
+    }
+
+    if bobSession.UserID != bob.ID {
+        t.Error("Bob's session has incorrect user ID")
+    }
+
+    if bobSession.RevokedAt != nil {
+        t.Error("Bob's session was incorrectly revoked")
+    }
 }
